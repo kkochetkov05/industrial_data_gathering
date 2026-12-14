@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{% endblock %} · Промышленность</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+{% block head %}{% endblock %}
+</head><body><aside><strong>Промышленность</strong><small>Оренбургская область</small>
+<nav aria-label="Основная навигация">{% for endpoint,label in [('overview','Обзор'),('analytics','Аналитика'),('load','Загрузка')] %}
+<a href="{{ url_for(endpoint) }}" {% if request.endpoint==endpoint %}aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}</nav></aside>
+<main>{% block body %}{% endblock %}</main></body></html>

@@ -1,0 +1,7 @@
+{% if listing.pages > 1 %}
+<nav class="pagination dashboard-pagination" aria-label="Страницы выборки">
+  {% if listing.page > 1 %}<a rel="prev" href="{{ listing_url(listing.page - 1) }}">Назад</a>{% endif %}
+  <span>Страница {{ listing.page }} из {{ listing.pages }}</span>
+  {% if listing.page < listing.pages %}<a rel="next" href="{{ listing_url(listing.page + 1) }}">Далее</a>{% endif %}
+</nav>
+{% endif %}

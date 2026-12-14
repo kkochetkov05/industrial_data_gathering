@@ -1,0 +1,55 @@
+<section aria-labelledby="dashboard-title">
+<h2 id="dashboard-title">Вакансии и предлагаемые зарплаты</h2>
+<p>{{ dashboard.total }} объявлений · {{ dashboard.groups|length }} категорий «Работы России»</p>
+<div class="vacancy-chart" role="table" aria-label="Объявления и предлагаемые нижние границы зарплаты по категориям">
+  <div class="vacancy-chart-row vacancy-head" role="row">
+    <div role="columnheader">Категория объявления</div>
+    <div role="columnheader">Объявлений</div>
+    <div role="columnheader">Нижняя граница зарплаты в объявлении, ₽
+      <div class="salary-axis" aria-hidden="true">{% for value in dashboard.axes %}<span>{{ value }}</span>{% endfor %}</div>
+    </div>
+  </div>
+  {% set max_count = dashboard.groups[0].total %}
+  {% for group in dashboard.groups %}
+  <div class="vacancy-chart-row" role="row">
+    <div role="rowheader">
+      <a href="{{ url_for('analytics', view='vacancies', category=group.token, category_kind=group.kind, _anchor='drilldown') }}"
+         {% if dashboard.selected == group %}aria-current="location"{% endif %}>{{ group.label }}</a>
+    </div>
+    <div class="vacancy-count" role="cell">
+      <span class="chart-mobile-label">Объявлений</span><strong>{{ group.total }}</strong>
+      {{ bar(group.total, max_count) }}
+    </div>
+    <div role="cell">
+      <span class="chart-mobile-label">Нижняя граница зарплаты в объявлении, ₽</span>
+      {% if group.quartiles %}
+      {% set q1, median, q3 = group.quartiles %}
+      <div class="salary-plot" aria-hidden="true">
+        <span class="salary-range" style="left:{{ 100*q1/dashboard.scale }}%;width:{{ 100*(q3-q1)/dashboard.scale }}%"></span>
+        <span class="salary-dot" style="left:{{ 100*median/dashboard.scale }}%"></span>
+      </div>
+      <span>Медиана <strong>{{ rubles(median) }}</strong> · Q1–Q3 {{ rubles(q1) }}–{{ rubles(q3) }} ₽</span>
+      {% else %}
+      <span>Нет подходящих значений</span>
+      {% endif %}
+      <small class="metric-note">В расчёте {{ group.n }} из {{ group.total }}</small>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% if options.get('category') is not none %}
+<section aria-labelledby="drilldown">
+  <h3 id="drilldown" tabindex="-1">Объявления{% if dashboard.selected %} · {{ dashboard.selected.label }} ({{ dashboard.listing.total }}){% endif %}</h3>
+  {% if dashboard.listing.total %}
+    <ul class="dashboard-records">
+      {% for row in dashboard.listing.rows %}
+      <li><a href="{{ url_for('detail', version=row.version, run=row.run) }}">{{ row.name or row.key }}</a>
+        <small>Нижняя граница в источнике: {{ row.raw or 'не указана' }} · {{ row.key }}</small>
+      </li>
+      {% endfor %}
+    </ul>
+    {% with listing=dashboard.listing %}{% include "analytics_pagination.html" %}{% endwith %}
+  {% else %}<p>В выбранной категории нет объявлений.</p>{% endif %}
+</section>
+{% endif %}
+</section>

@@ -1,0 +1,68 @@
+{% extends "base.html" %}{% block title %}Загрузка{% endblock %}
+{% block head %}<script defer src="{{ url_for('static',filename='load.js') }}"></script>{% endblock %}
+{% block body %}
+<h1>Загрузка данных</h1>
+<p>Установите пакеты источников, затем импортируйте нужные пакеты целиком.</p>
+{% set locked = active or (batch and batch.state == 'running') %}
+<form id="source-load" class="source-load" data-token="{{ token }}">
+<table class="source-load-table" role="table" aria-label="Установка и импорт источников">
+<thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Источник</th><th scope="col" role="columnheader">Локальный пакет</th><th scope="col" role="columnheader">Данные в базе</th><th scope="col" role="columnheader">Установка</th><th scope="col" role="columnheader">Импорт</th></tr></thead>
+<tbody role="rowgroup">
+{% for s in sources if s.modes %}
+<tr role="row" data-source="{{ s.id }}" data-label="{{ s.label }}">
+  <th scope="row" role="rowheader">{{ s.label }}<small>{{ s.unit }}</small></th>
+  <td role="cell"><span class="load-mobile-label">Локальный пакет</span>
+    {% if s.local and s.local.manifest %}
+      <strong>Установлен</strong><small>{{ s.local.manifest.count }} записей · {{ s.local.manifest.date[:10] }}</small>
+    {% elif s.local %}<strong>Пакет не распознан</strong>
+    {% else %}<span class="muted">Не установлен</span>{% endif %}
+  </td>
+  <td role="cell"><span class="load-mobile-label">Данные в базе</span>
+    {% if s.imported_run %}<a href="{{ url_for('overview', run=s.imported_run) }}">Пакет импортирован</a>
+    {% elif s.records %}<a href="{{ url_for('overview', source=s.id) }}">Есть записи</a><small>Текущий пакет не импортирован целиком</small>
+    {% else %}<span class="muted">Не импортирован</span>{% endif %}
+    {% if s.last or s.records %}<small>Текущих записей: {{ s.records }}</small>{% endif %}
+  </td>
+  <td role="cell">
+    {% if s.can_install %}
+      <label class="load-choice"><input type="checkbox" name="install" value="{{ s.id }}" aria-label="Установить {{ s.label }}"{% if locked %} disabled{% elif initial_source == s.id and not s.local %} checked{% endif %}><span class="load-mobile-label">Установить</span></label>
+    {% else %}<small>{{ s.install_reason or 'Автоустановка пока недоступна' }}</small>{% endif %}
+  </td>
+  <td role="cell">
+    {% if s.local and s.local.manifest %}
+      <label class="load-choice"><input type="checkbox" name="import" value="{{ s.id }}" aria-label="Импортировать {{ s.label }}"{% if locked %} disabled{% elif initial_source == s.id %} checked{% endif %}><span class="load-mobile-label">Импортировать</span></label>
+    {% else %}<small>Нужен пакет</small>{% endif %}
+  </td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<div class="load-actions">
+  <button type="submit" name="action" value="install"{% if locked %} disabled{% endif %}>Установить</button>
+  <button type="submit" name="action" value="import"{% if locked %} disabled{% endif %}>Импортировать</button>
+</div>
+<p id="load-message" role="status" hidden></p>
+</form>
+<section id="batch-status" hidden aria-labelledby="batch-title">
+  <h2 id="batch-title">Последняя операция</h2>
+  <p id="batch-progress" role="status"></p>
+  <ul id="batch-items"></ul>
+</section>
+{% if initial %}
+<p><a href="{{ url_for('state', identifier=initial) }}">Состояние импортированного задания</a> · <a href="{{ url_for('log', identifier=initial) }}">Журнал</a></p>
+{% endif %}
+<section aria-labelledby="load-history-heading">
+<h2 id="load-history-heading">История импорта</h2>
+{% if runs %}
+<div class="scroll"><table>
+<thead><tr><th>Начало (UTC)</th><th>Источник</th><th>Состояние</th><th>Записей в запуске</th><th>Материалы</th></tr></thead>
+<tbody>
+{% for r in runs %}<tr><td>{{ r.started[:19]|replace('T',' ') }}</td><td>{{ r.source }}</td>
+<td>{{ {'completed':'Готово','running':'Выполняется','failed':'Ошибка','interrupted':'Прервано'}[r.state] }}</td><td>{{ r.selected }}</td>
+<td>{% if r.state=='completed' %}<a href="{{ url_for('overview',run=r.id) }}">Результат</a> · {% endif %}<a href="{{ url_for('log',identifier=r.id) }}">Журнал</a></td></tr>{% endfor %}
+</tbody></table></div>
+{% else %}<p class="muted">История пуста.</p>{% endif %}
+</section>
+<script id="latest" type="application/json">{{ initial|tojson }}</script>
+<script id="load-state" type="application/json">{{ {'batch':batch,'active':active}|tojson }}</script>
+{% endblock %}

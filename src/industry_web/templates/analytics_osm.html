@@ -1,0 +1,51 @@
+<section aria-labelledby="dashboard-title">
+<h2 id="dashboard-title">Объекты, нанесённые в OSM</h2>
+<nav class="matrix-questions" aria-label="Слои карты">
+  {% for key, (_, label) in layers.items() %}
+  <a href="{{ url_for('analytics', view='osm', layer=key) }}"
+     {% if dashboard.layer == key %}aria-current="location"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+<p><strong id="osm-total">{{ dashboard.total }}</strong> элементов · {{ dashboard.cells|length }} заполненных ячеек</p>
+{% if dashboard.cells %}
+<div>
+    {% set legend = [('1',1,'#eed0ca'),('2–5',5,'#e5a89d'),('6–20',20,'#d57062'),('21–100',100,'#b83a30'),('101+',none,'#841f18')] %}
+    <div id="map" class="concentration-map" aria-label="Карта концентрации элементов OSM" data-selected="{{ dashboard.chosen or '' }}"
+         {% if dashboard.element %}data-geometry="{{ url_for('map_geometry', version=dashboard.element.version, run=dashboard.element.run) }}"{% endif %}></div>
+    <p id="osm-map-status" role="status" hidden></p>
+    <div class="map-legend" aria-label="Элементов в ячейке">
+      <span>Элементов в ячейке</span>
+      {% for label, maximum, color in legend %}
+      <span data-max="{{ maximum or '' }}" data-color="{{ color }}"><i style="background:{{ color }}" aria-hidden="true"></i>{{ label }}</span>
+      {% endfor %}
+    </div>
+</div>
+{% if dashboard.cell %}
+<section class="osm-cell-summary" aria-labelledby="drilldown">
+    <h3 id="drilldown" tabindex="-1">Ячейка {{ dashboard.cell.id }} · {{ dashboard.cell.total }} элементов</h3>
+    <details class="analytics-other" open>
+      <summary>Состав по ролям</summary>
+      <ul class="dashboard-records">
+        {% for label, count in dashboard.roles %}<li>{{ label }} <strong>{{ count }}</strong></li>{% endfor %}
+      </ul>
+    </details>
+    <ul class="dashboard-records">
+      {% for row in dashboard.listing.rows %}
+      <li><a href="{{ url_for('detail', version=row.version, run=row.run) }}">{{ row.name or row.key }}</a>
+        <small>{{ row.key }}</small>
+        <a href="{{ url_for('analytics', view='osm', layer=dashboard.layer, cell=dashboard.cell.id, page=dashboard.listing.page, element=row.version, _anchor='map') }}"
+           {% if dashboard.element and dashboard.element.version == row.version %}aria-current="location"{% endif %}>Геометрия на карте</a></li>
+      {% endfor %}
+    </ul>
+    {% with listing=dashboard.listing %}{% include "analytics_pagination.html" %}{% endwith %}
+</section>
+{% elif dashboard.chosen %}
+<p id="drilldown" tabindex="-1">В выбранной ячейке нет элементов.</p>
+{% endif %}
+<script id="osm-cells" type="application/json">
+{{ dashboard.cells|tojson }}
+</script>
+{% else %}
+<p>В выбранном слое нет элементов.</p>
+{% endif %}
+</section>

@@ -1,0 +1,34 @@
+{% extends "base.html" %}{% block title %}Карточка записи{% endblock %}
+{% block body %}<a href="{{ url_for('overview',run=record.run) }}">К результату запуска</a><h1>{{ record.payload.name }}</h1>
+{% set osm = record.source == 'SRC-OSM' %}
+<p>{{ source_label }}{% if record.source == 'SRC-093' %} · опубликованный спрос на работников
+{% elif record.source == 'SRC-002' %} · карточка каталога. Метка на карте указана каталогом
+{% elif record.source == 'SRC-001' %} · карточка каталога
+{% elif record.source == 'SRC-005' %} · регистрационные сведения
+{% elif record.source == 'SRC-004' %} · строка исторического паспорта{% endif %}</p>
+{% if record.ambiguous %}<p>На эту дату сохранены разные версии записи.</p>{% endif %}
+<dl>{% for label,value in [('Исходный ключ',record.payload.key),('Тип',kind_label),('Наблюдение (UTC)',record.observed),('Период факта',record.payload.fact_period or 'Неизвестен'),('Локатор',record.locator),('SHA-256 файла доказательства',record.hash)] %}
+<dt>{{ label }}</dt><dd>{{ value }}</dd>{% endfor %}
+{% if record.payload.role %}<dt>Роль</dt><dd>{{ record.payload.role }}</dd>{% endif %}
+{% if osm %}<dt>Версия OSM</dt><dd>{{ record.payload.source_version }}</dd>{% endif %}
+{% if record.payload.source_url and record.payload.source_url.startswith('https://') %}
+<dt>Адрес источника</dt><dd>{{ record.payload.source_url }}</dd>{% endif %}</dl>
+<a class="button" href="{{ url_for('evidence',version=record.version,run=record.run) }}">{% if record.evidence_line %}Открыть строку {{ record.evidence_line }} доказательства{% else %}Открыть доказательство{% endif %}</a>
+{% if record.source == 'SRC-093' %}
+<p><a href="{{ url_for('artifact',version=record.version,index=0,run=record.run) }}">Скачать оригинал страницы API</a></p>
+{% elif record.originals %}
+<details><summary>Оригиналы и SHA-256</summary><ul>
+{% for file in record.originals %}<li><a href="{{ url_for('artifact',version=record.version,index=loop.index0,run=record.run) }}">Скачать {{ 'PDF' if file.path.endswith('.pdf') else 'HTML' }} · {{ file.hash }}</a></li>{% endfor %}
+</ul></details>{% endif %}
+{% if osm %}<h2>Исходные теги</h2>
+{% if tags %}<dl class="tag-list">
+{% for key,value in tags|dictsort %}<dt>{{ key }}</dt><dd>{{ value }}</dd>{% endfor %}
+</dl>{% else %}<p>В исходной записи нет тегов.</p>{% endif %}
+{% elif claims %}
+<h2>Сведения источника</h2>
+<dl class="tag-list">
+{% for claim in claims if claim.value is not none %}
+<dt>{{ claim.property }}{% if claim.fact_period %} · {{ claim.fact_period }}{% endif %}</dt>
+<dd>{% if claim.value is string %}{{ claim.value }}{% else %}<pre>{{ claim.value|tojson(indent=2) }}</pre>{% endif %}</dd>
+{% endfor %}</dl>
+{% endif %}{% endblock %}

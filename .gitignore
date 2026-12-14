@@ -1,0 +1,45 @@
+# Local data, downloads, import runs, and evidence.
+/var/
+/data/
+/datasets/
+/downloads/
+/packages/
+/logs/
+/raw/
+*.zip
+*.pbf
+*.osm
+*.osm.gz
+*.osm.bz2
+*.part
+*.log
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+
+# Python environments, build output, and caches.
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Local settings and desktop metadata.
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
+Desktop.ini
+.idea/
+.vscode/

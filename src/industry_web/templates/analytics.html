@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Аналитика{% endblock %}
+{% block head %}
+{% if view == 'osm' and dashboard %}
+<link rel="stylesheet" href="{{ url_for('static', filename='leaflet/leaflet.css') }}">
+<script defer src="{{ url_for('static', filename='leaflet/leaflet.js') }}"></script>
+<script defer src="{{ url_for('static', filename='map-context.js') }}"></script>
+<script defer src="{{ url_for('static', filename='analytics-map.js') }}"></script>
+{% endif %}
+{% endblock %}
+{% macro bar(count, max_count) %}
+<span class="analytics-track" aria-hidden="true"><span style="width:{{ 100 * count / max_count if max_count else 0 }}%"></span></span>
+{% endmacro %}
+{% macro example(group) %}
+<a href="{{ url_for('detail', version=group.example.version, run=group.example.run) }}"
+   aria-label="Пример записи для группы «{{ group.label }}»">Пример записи</a>
+{% endmacro %}
+{% block body %}
+<div class="analytics">
+<h1>Аналитика</h1>
+<nav class="analytics-tabs" aria-label="Вкладки аналитики">
+  <a href="{{ url_for('analytics', view='data') }}" {% if view != 'sources' %}aria-current="page"{% endif %}>Данные</a>
+  <a href="{{ url_for('analytics', view='sources') }}" {% if view == 'sources' %}aria-current="page"{% endif %}>Источники</a>
+</nav>
+{% if view == 'sources' %}
+{% include "analytics_sources.html" %}
+{% else %}
+<nav class="dashboard-links" aria-label="Дашборды данных">
+  {% for name, (identifier, title) in dashboards.items() %}
+  <div>
+    <a href="{{ url_for('analytics', view=name) }}" {% if view == name %}aria-current="page"{% endif %}>{{ title }}</a>
+    {% if identifier not in sources|map(attribute='source')|list %}
+    <small>Нужен источник {{ source_labels[identifier] }} · <a href="{{ url_for('load', source=identifier) }}">Загрузка</a></small>
+    {% endif %}
+  </div>
+  {% endfor %}
+</nav>
+{% if dashboard is none %}
+<section aria-labelledby="dashboard-title">
+  <h2 id="dashboard-title">{{ dashboards[view][1] }}</h2>
+  {% set identifier = dashboards[view][0] %}
+  <p>Источник {{ source_labels[identifier] }} не загружен.</p>
+  <p><a href="{{ url_for('load', source=identifier) }}">Перейти к загрузке</a></p>
+</section>
+{% elif view == 'vacancies' %}{% include "analytics_vacancies.html" %}
+{% elif view == 'msp' %}{% include "analytics_msp.html" %}
+{% elif view == 'osm' %}{% include "analytics_osm.html" %}
+{% endif %}
+
+{% endif %}
+</div>
+{% endblock %}

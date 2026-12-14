@@ -1,0 +1,77 @@
+{% extends "base.html" %}{% block title %}Обзор{% endblock %}
+{% block head %}
+<script defer src="{{ url_for('static',filename='overview.js') }}"></script>
+{% if mapped or selected.bounds %}<link rel="stylesheet" href="{{ url_for('static',filename='leaflet/leaflet.css') }}">
+<script defer src="{{ url_for('static',filename='leaflet/leaflet.js') }}"></script>
+<script defer src="{{ url_for('static',filename='map-context.js') }}"></script>
+<script defer src="{{ url_for('static',filename='map.js') }}"></script>{% endif %}{% endblock %}
+{% block body %}<h1>{% if run %}Результат запуска{% else %}Обзор данных{% endif %}</h1>
+{% if run %}<p><a href="{{ url_for('overview') }}">Вся база</a></p>{% endif %}
+<details id="overview-filters" {% if selected.source or selected.kind or selected.role or selected.geometry or selected.q or selected.candidate %}open{% endif %}>
+<summary>Фильтры</summary>
+<form method="get" action="/">
+{% if run %}<input type="hidden" name="run" value="{{ run }}">{% endif %}
+{% if selected.bounds %}<input type="hidden" name="bounds" value="{{ selected.bounds|join(',') }}">{% endif %}
+<label>Название или исходный ключ<input type="search" name="q" value="{{ selected.q }}" maxlength="200"></label>
+{% for field,title,options in [
+('source','Источник',source_labels.items()),
+('kind','Тип записи',kinds|zip_labels(kind_labels)),
+('role','Роль',roles|zip_labels),
+('geometry','Геометрия',[('yes','Есть'),('no','Нет')])] %}
+<details class="filter-options" name="overview-filter-picker">
+<summary>{{ title }}<span class="filter-count">{% if selected[field] %} · {{ selected[field]|length }}{% endif %}</span></summary>
+<div class="filter-menu">
+{% for value,label in options %}<label><input type="checkbox" name="{{ field }}" value="{{ value }}" {% if value in selected[field] %}checked{% endif %}>{{ label }}</label>{% else %}<p>Нет доступных значений.</p>{% endfor %}
+</div>
+</details>{% endfor %}
+<label class="inline"><input type="checkbox" name="candidate" value="1" {% if selected.candidate %}checked{% endif %}>Кандидаты площадок OSM</label>
+<button type="submit">Применить</button><a href="{{ url_for('overview',run=run) }}">Сбросить</a>
+</form>
+</details>
+<div class="stats" id="overview-stats" aria-live="polite">{% for id,title,n in [('total','Исходных записей',total),('mapped','С геометрией',mapped),('unmapped','Без геометрии',total-mapped)] %}
+<div>{{ title }}<b id="{{ id }}">{{ n }}</b></div>{% endfor %}</div>
+{% if total or selected.bounds or selected.source or selected.kind or selected.role or selected.geometry or selected.candidate or selected.q %}
+<div class="columns"><section><h2>Карта объектов</h2>
+{% if mapped or selected.bounds %}
+<label class="inline viewport"><input type="checkbox" id="visible-area" {% if selected.bounds %}checked{% endif %}>Только в видимой области</label>
+<div id="map" aria-label="Интерактивная карта области" data-query="{{ map_query }}"
+     data-bounds="{{ selected.bounds|join(',') if selected.bounds else '' }}"></div>
+<p id="map-status" class="muted" role="status" hidden></p>
+{% else %}<p>В выборке нет записей с геометрией.</p>{% endif %}
+</section><section id="overview-metrics"><h2>Показатели</h2>
+<dl class="source-counts">
+{% for source in sources %}
+<dt>{{ source_labels.get(source.source, source.source) }}</dt><dd>{{ source.total }}</dd>
+{% endfor %}
+</dl>
+<dl class="requirement-counts">
+<dt>R1 · Кандидаты площадок OSM</dt><dd>{{ candidates }} из {{ totals.get('SRC-OSM', 0) }} элементов OSM.</dd>
+<dt>R2 · Геометрия и адреса</dt><dd>{{ mapped }} из {{ total }} с геометрией.</dd>
+<dt>R3 · Профессиональный состав</dt><dd>Пока не оценён. Объявления о вакансиях — {{ indicators.vacancies }} из {{ total }} записей. ССЧ опубликована у {{ indicators.headcount }} из {{ totals.get('SRC-005', 0) }} субъектов МСП.</dd>
+<dt>R4 · Продукция</dt><dd>Заявлена у {{ indicators.declarations }} из {{ totals.get('SRC-005', 0) }} субъектов МСП. Тег product есть у {{ indicators.osm_product }} из {{ totals.get('SRC-OSM', 0) }} элементов OSM.</dd>
+<dt>R5 · Мощности площадок</dt><dd>Пока не оценены.</dd>
+</dl>
+<details><summary>Распределение по типам и ролям</summary>
+<dl class="source-counts">
+{% for item in breakdown %}
+<dt>{{ kind_labels.get(item.kind, item.kind) }}{% if item.role %} · {{ item.role }}{% endif %}</dt><dd>{{ item.total }}</dd>
+{% else %}<dt>Совпадений нет</dt><dd>0</dd>{% endfor %}
+</dl></details></section></div>
+{% endif %}
+<section id="overview-records">
+{% if total %}<div class="table-heading"><h2 id="records-heading">Записи</h2>
+{% if pages > 1 %}
+<nav class="pagination" aria-label="Страницы записей">
+{% if page > 1 %}<a rel="prev" href="{{ page_url(page-1) }}">Назад</a>{% endif %}
+<span>{{ first }}–{{ first + rows|length - 1 }} из {{ total }} · Стр. {{ page }} из {{ pages }}</span>
+{% if page < pages %}<a rel="next" href="{{ page_url(page+1) }}">Далее</a>{% endif %}
+</nav>{% endif %}</div>
+<div class="scroll" tabindex="0" role="region" aria-labelledby="records-heading">
+<table><thead><tr><th scope="col">Название</th><th scope="col">Тип</th><th scope="col">Ключ</th><th scope="col">Источник</th></tr></thead><tbody>
+{% for r in rows %}<tr><td><a href="{{ url_for('detail',version=r.version,run=r.run) }}">{{ r.name }}</a></td><td>{{ kind_labels.get(r.kind, r.kind) }}</td><td>{{ r.key }}</td><td>{{ 'OSM' if r.source == 'SRC-OSM' else source_labels.get(r.source, r.source) }}</td></tr>{% endfor %}
+</tbody></table></div>{% else %}
+{% if run or selected.bounds or selected.source or selected.kind or selected.role or selected.geometry or selected.candidate or selected.q %}
+<h2>Нет совпадений</h2><p>В выборке 0 записей.</p>
+{% else %}<h2>Хранилище пусто</h2><p>Импортируйте срез, чтобы открыть записи и исходные материалы.</p>
+<a class="button" href="/load">Перейти к загрузке</a>{% endif %}{% endif %}
+</section>{% endblock %}

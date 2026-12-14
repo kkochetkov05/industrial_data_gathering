@@ -1,0 +1,52 @@
+<section aria-labelledby="matrix-title" class="matrix">
+<h2 id="matrix-title" tabindex="-1">Пригодность и наполненность источников</h2>
+<nav class="matrix-questions" aria-label="Вопросы исследования">
+  <a href="{{ url_for('analytics', view='sources', _anchor='matrix-title') }}"
+     {% if not dashboard.question %}aria-current="location"{% endif %}>Все вопросы</a>
+  {% for key, title in questions.items() %}
+  <a href="{{ url_for('analytics', view='sources', question=key, _anchor='matrix-title') }}"
+     {% if dashboard.question == key %}aria-current="location"{% endif %}>{{ title }}</a>
+  {% endfor %}
+</nav>
+<table class="matrix-table{% if dashboard.question %} matrix-focused{% endif %}" role="table" aria-labelledby="matrix-title">
+  <thead role="rowgroup"><tr role="row">
+    <th scope="col" role="columnheader">Источник</th>
+    {% for key in dashboard.questions %}<th scope="col" role="columnheader">{{ questions[key] }}</th>{% endfor %}
+  </tr></thead>
+  <tbody role="rowgroup">
+  {% for row in dashboard.rows %}
+  <tr role="row">
+    <th scope="row" role="rowheader"><a href="{{ url_for('analytics', source=row.source, _anchor='source-detail') }}">{{ source_labels[row.source] }}</a>
+      <small>{{ row.total }} записей</small></th>
+    {% for key in dashboard.questions %}
+    <td role="cell">
+      <span class="matrix-mobile-label">{{ questions[key] }}</span>
+      {% if not row.total %}
+      <a href="{{ url_for('load', source=row.source) }}">Источник не загружен</a>
+      {% elif not row.cells[key] %}
+      <span class="muted">Показатель не выделен</span>
+      {% else %}
+        {% for metric in row.cells[key] %}
+        {% set count = metric.count ~ ' / ' ~ row.total ~ ' · ' ~ percentage(metric.count, row.total) %}
+        {% if metric.example %}
+        <details class="matrix-metric">
+          <summary>{{ metric.label }} <span class="metric-note">{{ count }}</span></summary>
+          <div class="matrix-evidence">
+            {% if metric.periods %}<p>Период: {{ metric.periods|sort|join(', ') }}</p>{% endif %}
+            {% if metric.example.value is defined %}<p><code>{{ metric.example.value }}</code></p>{% endif %}
+            <a href="{{ url_for('detail', version=metric.example.version, run=metric.example.run) }}"
+               aria-label="Пример записи · {{ source_labels[row.source] }} · {{ metric.label }}">Пример записи</a>
+          </div>
+        </details>
+        {% else %}
+        <div class="matrix-metric">{{ metric.label }} <span class="metric-note">{{ count }}</span></div>
+        {% endif %}
+        {% endfor %}
+      {% endif %}
+    </td>
+    {% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</section>

@@ -1,0 +1,103 @@
+{% macro industry_name(group) %}
+{% if group.code != 'missing' and not group.label.startswith('Класс ') %}{{ group.code }} · {% endif %}{{ group.label }}
+{% endmacro %}
+{% macro class_list(groups) %}
+  <ul class="analytics-groups class-list">
+    {% for group in groups %}
+    <li>
+      <div class="analytics-group">
+        <a href="{{ url_for('analytics', view='msp', industry=group.code, period=dashboard.period or none, _anchor='headcount') }}"
+           {% if dashboard.industry == group.code %}aria-current="location"{% endif %}>{{ industry_name(group) }}</a>
+        <strong class="analytics-number">{{ group.total }}</strong>
+        {{ bar(group.total, dashboard.groups[0].total) }}
+      </div>
+      {% if group.codes %}
+      <details class="analytics-other" {% if dashboard.industry == group.code %}open{% endif %}>
+        <summary>Полные коды</summary>
+        <small>Отчётное основание: {{ group.basis.reported }} · заявленное: {{ group.basis.declared }}</small>
+        <ul class="dashboard-records">
+          {% for code, detail in group.codes|dictsort %}
+          <li><span><b>{{ code }}</b>{% if detail.labels %} · {{ detail.labels|sort|join(' / ') }}{% endif %}</span><strong>{{ detail.total }}</strong></li>
+          {% endfor %}
+        </ul>
+      </details>
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}
+<section aria-labelledby="dashboard-title">
+<h2 id="dashboard-title">Отраслевая структура МСП</h2>
+<p>{{ dashboard.total }} субъектов реестра МСП · основной ОКВЭД</p>
+<div class="msp-panels">
+<section aria-labelledby="msp-classes">
+  <h3 id="msp-classes">Классы ОКВЭД</h3>
+  {% if dashboard.okved_periods %}Период ОКВЭД по источнику: {{ dashboard.okved_periods|join(', ') }}.{% endif %}</p>
+  {% if dashboard.industry %}<p><a href="{{ url_for('analytics', view='msp', period=dashboard.period or none, _anchor='headcount') }}">Все отрасли</a></p>{% endif %}
+  <p class="headcount-jump"><a href="#headcount">К численности</a></p>
+  {{ class_list(dashboard.groups[:8]) }}
+  {% if dashboard.groups|length > 8 %}
+  <details class="extended-classes" {% if dashboard.industry in dashboard.groups[8:]|map(attribute='code')|list %}open{% endif %}>
+    <summary>Остальные классы ({{ dashboard.groups|length - 8 }})</summary>
+    {{ class_list(dashboard.groups[8:]) }}
+  </details>
+  {% endif %}
+</section>
+<section aria-labelledby="headcount" class="headcount-panel">
+  <h3 id="headcount" tabindex="-1">Среднесписочная численность</h3>
+  {% if dashboard.selected %}
+  <p>{{ industry_name(dashboard.selected) }}</p>
+  {% elif dashboard.industry %}
+  <p>В выбранной отрасли нет записей.</p>
+  {% else %}
+  <p>Все отрасли</p>
+  {% endif %}
+  {% if dashboard.periods|length > 1 %}
+  <form action="{{ url_for('analytics', _anchor='headcount') }}" class="dashboard-form">
+    <input type="hidden" name="view" value="msp">
+    {% if dashboard.industry %}<input type="hidden" name="industry" value="{{ dashboard.industry }}">{% endif %}
+    <label>Период сведений
+      <select name="period">
+        {% for period in dashboard.periods %}
+        <option value="{{ period }}" {% if period == dashboard.period %}selected{% endif %}>{{ 'Не указан' if period == 'unknown' else period }}</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button>Применить</button>
+  </form>
+  {% elif dashboard.periods %}
+  <p>Период сведений: {{ 'не указан' if dashboard.period == 'unknown' else dashboard.period }}</p>
+  {% else %}<p>Период сведений не указан.</p>{% endif %}
+  {% if dashboard.period and dashboard.period not in dashboard.periods %}<p>В базе нет сведений за выбранный период.</p>{% endif %}
+  <p>С пригодным значением <strong>{{ dashboard.usable }} / {{ dashboard.scoped }}</strong> · {{ percentage(dashboard.usable, dashboard.scoped) }}</p>
+  <ul class="analytics-groups">
+    {% for key, label in bands.items() %}
+    {% set n = dashboard.bins[key] %}
+    <li class="analytics-group">
+      {% if n %}
+      <a href="{{ url_for('analytics', view='msp', industry=dashboard.industry or none, period=dashboard.period or none, band=key, _anchor='drilldown') }}"
+         {% if dashboard.band == key %}aria-current="location"{% endif %}>{{ label }}{% if loop.index <= 5 %} чел.{% endif %}</a>
+      {% else %}<span>{{ label }}{% if loop.index <= 5 %} чел.{% endif %}</span>{% endif %}
+      <strong class="analytics-number">{{ n }}</strong>
+      {{ bar(n, dashboard.bins.values()|max) }}
+    </li>
+    {% endfor %}
+  </ul>
+  {% if dashboard.band %}
+  <section aria-labelledby="drilldown">
+    <h3 id="drilldown" tabindex="-1">Субъекты · {{ bands.get(dashboard.band, 'выбранный интервал') }} ({{ dashboard.listing.total }})</h3>
+    {% if dashboard.listing.total %}
+    <ul class="dashboard-records">
+      {% for row in dashboard.listing.rows %}
+      <li><a href="{{ url_for('detail', version=row.version, run=row.run) }}">{{ row.name or row.key }}</a>
+        <small>{{ row.code or 'Код не указан' }}{% if row.basis in basis_labels %} · {{ basis_labels[row.basis]|lower }}{% endif %}
+        {% if row.headcount is not none %} · {{ row.headcount }} чел.{% endif %} · {{ row.key }}</small></li>
+      {% endfor %}
+    </ul>
+    {% with listing=dashboard.listing %}{% include "analytics_pagination.html" %}{% endwith %}
+    {% else %}<p>В выбранном интервале нет записей.</p>{% endif %}
+  </section>
+  {% endif %}
+</section>
+</div>
+</section>

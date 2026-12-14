@@ -1,0 +1,121 @@
+<div class="stats">
+  <div>Исследовательских записей<b>{{ total }}</b></div>
+  <div>Источников<b>{{ sources|length }}</b></div>
+  <div>Записей с геометрией<b>{{ mapped }}</b></div>
+</div>
+
+{% if not sources %}
+<p>Пока нет загруженных записей</p>
+{% endif %}
+{% if not sources %}
+<p><a href="{{ url_for('load') }}">Перейти к загрузке</a></p>
+{% endif %}
+
+{% include "analytics_matrix.html" %}
+{% if sources %}
+<section aria-labelledby="source-comparison">
+<h2 id="source-comparison">Что загружено</h2>
+<table class="analytics-sources" role="table" aria-labelledby="source-comparison">
+<thead role="rowgroup"><tr role="row">
+  <th scope="col" role="columnheader">Источник и единица счёта</th>
+  <th scope="col" role="columnheader">Записей</th>
+  <th scope="col" role="columnheader">С геометрией</th>
+</tr></thead>
+<tbody role="rowgroup">
+{% for row in sources %}
+<tr role="row">
+  <th scope="row" role="rowheader">
+    <a href="{{ url_for('analytics', source=row.source, _anchor='source-detail') }}"
+       {% if selected and selected.source == row.source %}aria-current="location"{% endif %}>{{ row.label }}</a>
+    <small>{{ units.get(row.source, "Запись источника") }} · {{ row.source }}</small>
+  </th>
+  <td role="cell"><span class="analytics-mobile-label">Записей</span>{{ row.total }}{{ bar(row.total, sources[0].total) }}</td>
+  <td role="cell">
+    <span class="analytics-mobile-label">С геометрией</span>
+    {{ 'Нет' if not row.mapped else 'Да' if row.mapped == row.total else 'Частично' }}
+  </td>
+</tr>
+{% endfor %}
+</tbody>
+</table>
+<p>Без геометрии — {{ total - mapped }}.</p>
+</section>
+{% endif %}
+
+{% if selected %}
+{% set source = selected.source %}
+{% set group_headings = {
+  'SRC-OSM': 'Типы объектов',
+  'SRC-005': 'Виды субъектов',
+  'SRC-093': 'Категории объявлений',
+  'SRC-004': 'Типы упоминаний',
+  'SRC-002': 'Город по данным каталога',
+  'SRC-001': 'Город по данным каталога'
+} %}
+<section aria-labelledby="source-detail">
+<h2 id="source-detail" tabindex="-1">Разбор источника · {{ selected.label }} ({{ selected.total }})</h2>
+{% if selected.total %}
+<p><a href="{{ url_for('overview', source=source, _anchor='overview-records') }}">Записи в Обзоре</a></p>
+<h3>{{ group_headings.get(source, 'Типы записей') }}</h3>
+{% set maximum = selected.groups[0].total %}
+{% set osm_pie = source == 'SRC-OSM' %}
+{% if osm_pie %}
+{% set colors = ['#b52e25', '#526d87', '#d38a39', '#498175', '#865775', '#b6a45e', '#695b54', '#83a4b4', '#91543d', '#a8aab1'] %}
+{% set pie = namespace(end=0, sectors=[]) %}
+{% for group in selected.groups %}
+  {% set start = pie.end %}
+  {% set pie.end = start + group.total %}
+  {% set color = colors[loop.index0 % (colors|length)] %}
+  {% set pie.sectors = pie.sectors + [color ~ ' ' ~ (100 * start / selected.total) ~ '% ' ~ (100 * pie.end / selected.total) ~ '%'] %}
+{% endfor %}
+<div class="osm-type-chart">
+<div class="osm-type-pie" aria-hidden="true" style="background:conic-gradient({{ pie.sectors|join(', ') }})"></div>
+{% endif %}
+<ul class="analytics-groups">
+{% for group in selected.groups %}
+  <li>
+    <div class="analytics-group"{% if osm_pie %} style="--sector-color:{{ colors[loop.index0 % (colors|length)] }}"{% endif %}>
+    {% if group.kind %}
+      <a href="{{ url_for('overview', source=source, kind=group.kind, _anchor='overview-records') }}">{{ group.label }}</a>
+    {% else %}
+      <span>{{ group.label }}</span>
+    {% endif %}
+      <span class="analytics-number">{{ group.total }} <span class="muted">· {{ percentage(group.total, selected.total) }}</span></span>
+      {% if not osm_pie %}{{ bar(group.total, maximum) }}{% endif %}
+      {% if group.example %}{{ example(group) }}{% endif %}
+    </div>
+    {% if group.children %}
+    <details class="analytics-other">
+    <summary>Показать другие города</summary>
+    <ul class="analytics-groups">
+      {% for child in group.children %}
+      <li><div class="analytics-group">
+        <span>{{ child.label }}</span>
+        <span class="analytics-number">{{ child.total }} <span class="muted">· {{ percentage(child.total, selected.total) }}</span></span>
+        {{ example(child) }}
+      </div></li>
+      {% endfor %}
+    </ul>
+    </details>
+    {% endif %}
+  </li>
+{% endfor %}
+</ul>
+{% if osm_pie %}</div>{% endif %}
+
+{% if source == 'SRC-OSM' %}
+  <p><a href="{{ url_for('overview', source=source, candidate=1, _anchor='overview-records') }}">Кандидаты площадок</a>
+  — {{ selected.indicators.candidates }} / {{ selected.total }} · {{ percentage(selected.indicators.candidates, selected.total) }}<br>
+  Указан тег product — {{ selected.indicators.osm_product }} / {{ selected.total }} · {{ percentage(selected.indicators.osm_product, selected.total) }}</p>
+{% elif source == 'SRC-005' %}
+  <p>Указана среднесписочная численность — {{ selected.indicators.headcount }} / {{ selected.total }} · {{ percentage(selected.indicators.headcount, selected.total) }}<br>
+  Есть декларация продукции — {{ selected.indicators.declarations }} / {{ selected.total }} · {{ percentage(selected.indicators.declarations, selected.total) }}</p>
+{% elif source == 'SRC-002' %}
+  <p><a href="{{ url_for('overview', source=source, geometry='yes', _anchor='overview-records') }}">С точкой каталога</a>
+  — {{ selected.mapped }} / {{ selected.total }} · {{ percentage(selected.mapped, selected.total) }}</p>
+{% endif %}
+{% else %}
+<p>Для этого источника пока нет загруженных записей</p>
+{% endif %}
+</section>
+{% endif %}

@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orenburg-industry"
+version = "0.1.0"
+description = "Локальный просмотр и импорт источников промышленности Оренбургской области"
+requires-python = ">=3.10"
+dependencies = ["Flask>=3.1,<4", "waitress>=3,<4", "osmium>=4.3.2,<5", "shapely>=2.0,<3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+industry_store = ["catalog.json", "okved_classes.json", "schema.sql"]
+industry_web = ["templates/*.html", "static/*.css", "static/*.js", "static/*.geojson", "static/leaflet/*"]
