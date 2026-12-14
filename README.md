@@ -32,6 +32,16 @@ py -3 -m venv .venv
 
 Новая копия запускается с пустой базой. Каталог `var/` создаётся автоматически. Свежие срезы можно скачать через «Загрузка» для четырёх источников и затем импортировать. [Как получить ZIP для Industrials и Росжелдора](#получение-данных-industrials-и-росжелдора).
 
+## Скриншоты
+
+Скриншоты сделаны в отдельной копии приложения после импорта шести исторических срезов. На них 11 350 исходных записей, из них 5 844 с геометрией. Все изображения находятся в [screenshots/](screenshots/).
+
+![Обзор данных с картой промышленности Оренбургской области](screenshots/01-overview.png)
+
+- **Обзор и загрузка.** [Обзор данных](screenshots/01-overview.png) · [Установка и импорт источников](screenshots/02-loading.png) · [Результат импорта OSM](screenshots/08-import-result.png).
+- **Аналитика.** [Вакансии и зарплаты](screenshots/03-analytics-vacancies.png) · [Отраслевая структура МСП](screenshots/04-analytics-msp.png) · [Промышленная география](screenshots/05-analytics-osm.png) · [Разбор ячейки карты](screenshots/05a-osm-cell.png) · [Источники и пригодность данных](screenshots/06-analytics-sources.png) · [Разбор типов объектов OSM](screenshots/07-source-breakdown.png).
+- **Доказательства.** [Карточка записи](screenshots/09-record-detail.png) · [Исходная строка OSM](screenshots/10-source-evidence.png).
+
 ## Исторические срезы и сбор
 
 | Источник | ZIP в `var/packages/` | Исторических записей | Отбор при загрузке |
